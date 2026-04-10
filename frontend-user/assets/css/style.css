@@ -572,10 +572,14 @@ body {
     padding: 32px;
     border-radius: var(--radius);
     margin-bottom: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
 }
 .wallet-header .label { font-size: 14px; opacity: 0.8; margin-bottom: 8px; }
 .wallet-header .amount { font-size: 36px; font-weight: 700; }
 .wallet-header .amount::before { content: '¥ '; font-size: 20px; font-weight: 400; }
+.wallet-header .recharge-btn-wrap { display: flex; align-items: center; }
 
 .transaction-list { }
 .transaction-item {

@@ -183,6 +183,41 @@ CREATE TABLE IF NOT EXISTS `site_settings` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ========================================
+-- 充值卡表
+-- ========================================
+CREATE TABLE IF NOT EXISTS `recharge_cards` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `code` VARCHAR(50) NOT NULL UNIQUE,
+    `amount` DECIMAL(12,2) NOT NULL,
+    `status` TINYINT DEFAULT 0 COMMENT '0未使用 1已使用 2已过期',
+    `user_id` INT UNSIGNED NULL,
+    `expire_at` DATETIME NULL,
+    `used_at` DATETIME NULL,
+    `created_by` INT UNSIGNED NOT NULL,
+    `created_at` DATETIME NOT NULL,
+    `updated_at` DATETIME NOT NULL,
+    INDEX `idx_code` (`code`),
+    INDEX `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ========================================
+-- 充值订单表
+-- ========================================
+CREATE TABLE IF NOT EXISTS `recharge_orders` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `order_no` VARCHAR(32) NOT NULL UNIQUE,
+    `user_id` INT UNSIGNED NOT NULL,
+    `amount` DECIMAL(12,2) NOT NULL,
+    `pay_method` TINYINT DEFAULT 0 COMMENT '0二维码 1充值卡',
+    `status` TINYINT DEFAULT 0 COMMENT '0待支付 1已支付 2已取消',
+    `paid_at` DATETIME NULL,
+    `created_at` DATETIME NOT NULL,
+    `updated_at` DATETIME NOT NULL,
+    INDEX `idx_user` (`user_id`),
+    INDEX `idx_order_no` (`order_no`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ========================================
 -- 操作日志表
 -- ========================================
 CREATE TABLE IF NOT EXISTS `operation_logs` (

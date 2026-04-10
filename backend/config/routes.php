@@ -42,6 +42,18 @@ return [
     ['GET', '/api/wallet/balance', 'WalletController@balance', 'auth'],
     ['GET', '/api/wallet/transactions', 'WalletController@transactions', 'auth'],
 
+    // Recharge
+    ['POST', '/api/recharge/qrcode', 'RechargeController@createQrOrder', 'auth'],
+    ['GET', '/api/recharge/check/{order_no}', 'RechargeController@checkOrder', 'auth'],
+    ['POST', '/api/recharge/simulate-pay/{order_no}', 'RechargeController@simulatePay', 'auth'],
+    ['POST', '/api/recharge/redeem', 'RechargeController@redeemCard', 'auth'],
+    ['GET', '/api/recharge/orders', 'RechargeController@orderList', 'auth'],
+
+    // Admin Recharge Cards
+    ['GET', '/api/admin/recharge-cards', 'Admin\\RechargeCardController@listCards', 'admin'],
+    ['POST', '/api/admin/recharge-cards/generate', 'Admin\\RechargeCardController@batchGenerate', 'admin'],
+    ['DELETE', '/api/admin/recharge-cards/{id}', 'Admin\\RechargeCardController@deleteCard', 'admin'],
+
     // Admin
     ['GET', '/api/admin/dashboard', 'Admin\\DashboardController@index', 'admin'],
     ['GET', '/api/admin/users', 'Admin\\UserController@listUsers', 'admin'],
