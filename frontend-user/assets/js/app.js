@@ -253,6 +253,7 @@ class ChatApp {
                     <div class="nav-section">功能</div>
                     <div class="nav-item" data-view="shop"><span class="icon">🛒</span><span>商城</span></div>
                     <div class="nav-item" data-view="wallet"><span class="icon">💰</span><span>钱包</span></div>
+                    <div class="nav-item" data-view="recharge"><span class="icon">💳</span><span>充值</span></div>
                     <div class="nav-item" data-view="orders"><span class="icon">📋</span><span>我的订单</span></div>
                 </div>
                 <div class="sidebar-footer">
@@ -308,6 +309,7 @@ class ChatApp {
             case 'chat': this.showChatView(); break;
             case 'shop': this.showShopView(); break;
             case 'wallet': this.showWalletView(); break;
+            case 'recharge': this.showRechargeView(); break;
             case 'orders': this.showOrdersView(); break;
         }
     }
@@ -846,6 +848,177 @@ class ChatApp {
                 pg.innerHTML = `<span style="color:var(--text-secondary);font-size:13px;">第 ${data.page}/${data.total_pages} 页</span> ${data.page > 1 ? `<button class="btn btn-sm btn-outline" onclick="app.loadTransactions(${data.page-1})">上一页</button>` : ''} ${data.page < data.total_pages ? `<button class="btn btn-sm btn-outline" onclick="app.loadTransactions(${data.page+1})">下一页</button>` : ''}`;
             }
         } catch (e) { Toast.error(e.message); }
+    }
+
+    // ========== 充值视图 ==========
+    async showRechargeView() {
+        document.getElementById('viewContainer').innerHTML = `
+        <div class="page-container">
+            <div class="page-title">💳 账户充值</div>
+            <div class="recharge-container">
+                <!-- 二维码充值 -->
+                <div class="card recharge-card">
+                    <div class="recharge-header">
+                        <span class="icon">📱</span>
+                        <h3>扫码充值</h3>
+                    </div>
+                    <div class="recharge-body">
+                        <div class="input-group">
+                            <label>充值金额（元）</label>
+                            <input type="number" id="qrAmount" placeholder="请输入充值金额" step="0.01" min="0.01">
+                        </div>
+                        <div class="quick-amounts">
+                            <button class="amount-btn" onclick="app.setQrAmount(10)">¥10</button>
+                            <button class="amount-btn" onclick="app.setQrAmount(50)">¥50</button>
+                            <button class="amount-btn" onclick="app.setQrAmount(100)">¥100</button>
+                            <button class="amount-btn" onclick="app.setQrAmount(200)">¥200</button>
+                            <button class="amount-btn" onclick="app.setQrAmount(500)">¥500</button>
+                        </div>
+                        <button class="btn btn-primary btn-block" onclick="app.generateQrCode()">生成支付二维码</button>
+                    </div>
+                </div>
+
+                <!-- 兑换码充值 -->
+                <div class="card recharge-card">
+                    <div class="recharge-header">
+                        <span class="icon">🎫</span>
+                        <h3>兑换码充值</h3>
+                    </div>
+                    <div class="recharge-body">
+                        <div class="input-group">
+                            <label>兑换码</label>
+                            <input type="text" id="redeemCode" placeholder="请输入兑换码" maxlength="32" style="text-transform:uppercase;">
+                        </div>
+                        <p class="recharge-tip">💡 提示：兑换码区分大小写，请输入正确的兑换码</p>
+                        <button class="btn btn-primary btn-block" onclick="app.redeemRechargeCard()">立即兑换</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 充值记录 -->
+            <div class="card" style="margin-top:20px;">
+                <div style="padding:16px 20px;border-bottom:1px solid var(--border);">
+                    <strong>📋 充值记录</strong>
+                </div>
+                <div class="transaction-list" id="rechargeList"><div style="text-align:center;padding:40px;color:var(--text-secondary);">加载中...</div></div>
+                <div style="padding:16px;text-align:center;" id="rechargePagination"></div>
+            </div>
+        </div>`;
+
+        this.loadRechargeRecords(1);
+    }
+
+    setQrAmount(amount) {
+        document.getElementById('qrAmount').value = amount;
+    }
+
+    async generateQrCode() {
+        const amount = parseFloat(document.getElementById('qrAmount').value);
+        if (!amount || amount <= 0) {
+            Toast.error('请输入有效的充值金额');
+            return;
+        }
+
+        try {
+            const res = await API.getRechargeQrCode(amount);
+            const data = res.data;
+
+            this.showModal('扫码支付', `
+                <div style="text-align:center;padding:20px;">
+                    <div style="font-size:14px;color:var(--text-secondary);margin-bottom:16px;">
+                        订单金额: <strong style="font-size:24px;color:var(--danger);">¥${parseFloat(data.amount).toFixed(2)}</strong>
+                    </div>
+                    <div style="background:#fff;padding:16px;border-radius:8px;display:inline-block;margin-bottom:16px;">
+                        <div style="width:200px;height:200px;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;text-align:center;padding:20px;">
+                            <div>
+                                <div style="font-size:48px;margin-bottom:8px;">📱</div>
+                                <div>模拟二维码</div>
+                                <div style="font-size:12px;opacity:0.8;margin-top:8px;">${data.order_no}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <p style="color:var(--text-secondary);font-size:13px;">请使用支付宝/微信扫描二维码</p>
+                    <p style="color:var(--warning);font-size:12px;margin-top:8px;">⏰ 有效期至: ${new Date(data.expire_at).toLocaleString('zh-CN')}</p>
+                    <div style="margin-top:16px;padding:12px;background:var(--bg);border-radius:8px;">
+                        <p style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;">💡 测试环境：点击下方按钮模拟支付成功</p>
+                        <button class="btn btn-success" onclick="app.mockPay('${data.order_no}')">模拟支付成功</button>
+                    </div>
+                </div>
+            `, null);
+        } catch (e) {
+            Toast.error(e.message);
+        }
+    }
+
+    async mockPay(orderNo) {
+        try {
+            const res = await API.mockPayCallback(orderNo);
+            Toast.success(`充值成功！金额: ¥${res.data.amount}`);
+            this.closeModal();
+            this.refreshBalance();
+            this.loadRechargeRecords(1);
+        } catch (e) {
+            Toast.error(e.message);
+        }
+    }
+
+    async redeemRechargeCard() {
+        const code = document.getElementById('redeemCode').value.trim();
+        if (!code) {
+            Toast.error('请输入兑换码');
+            return;
+        }
+
+        try {
+            const res = await API.redeemCard(code);
+            Toast.success(`兑换成功！充值金额: ¥${res.data.amount}`);
+            document.getElementById('redeemCode').value = '';
+            this.refreshBalance();
+            this.loadRechargeRecords(1);
+        } catch (e) {
+            Toast.error(e.message);
+        }
+    }
+
+    async loadRechargeRecords(page) {
+        try {
+            const res = await API.getRechargeRecords(page);
+            const data = res.data;
+            const container = document.getElementById('rechargeList');
+
+            if (!data?.list?.length) {
+                container.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-secondary);">暂无充值记录</div>';
+                document.getElementById('rechargePagination').innerHTML = '';
+                return;
+            }
+
+            const typeLabels = { 1: '充值卡', 2: '二维码' };
+            const statusLabels = { 0: '失败', 1: '成功', 2: '待支付' };
+            const statusClasses = { 0: 'danger', 1: 'success', 2: 'warning' };
+
+            container.innerHTML = data.list.map(r => {
+                const isSuccess = r.status == 1;
+                return `<div class="transaction-item">
+                    <div class="icon-wrap ${isSuccess ? 'income' : 'expense'}">💳</div>
+                    <div class="detail">
+                        <div class="desc">${typeLabels[r.type] || '充值'} ${r.card_code ? '(' + r.card_code + ')' : ''}</div>
+                        <div class="time">${formatTime(r.created_at)} · <span class="badge badge-${statusClasses[r.status]}">${statusLabels[r.status]}</span></div>
+                    </div>
+                    <div class="amount-col ${isSuccess ? 'positive' : 'negative'}">${isSuccess ? '+' : ''}${parseFloat(r.amount).toFixed(2)}</div>
+                </div>`;
+            }).join('');
+
+            const pg = document.getElementById('rechargePagination');
+            if (data.total_pages > 1) {
+                pg.innerHTML = `<span style="color:var(--text-secondary);font-size:13px;">第 ${data.page}/${data.total_pages} 页</span>
+                    ${data.page > 1 ? `<button class="btn btn-sm btn-outline" onclick="app.loadRechargeRecords(${data.page-1})">上一页</button>` : ''}
+                    ${data.page < data.total_pages ? `<button class="btn btn-sm btn-outline" onclick="app.loadRechargeRecords(${data.page+1})">下一页</button>` : ''}`;
+            } else {
+                pg.innerHTML = '';
+            }
+        } catch (e) {
+            Toast.error(e.message);
+        }
     }
 
     // ========== 订单视图 ==========

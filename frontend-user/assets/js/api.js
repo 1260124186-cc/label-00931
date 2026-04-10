@@ -355,4 +355,10 @@ const API = {
     // Wallet
     getBalance: () => API.request('GET', '/api/wallet/balance'),
     getTransactions: (page = 1, type = '') => API.request('GET', '/api/wallet/transactions', { page, type }),
+
+    // Recharge
+    getRechargeQrCode: (amount) => API.request('POST', '/api/recharge/qrcode', { amount }),
+    mockPayCallback: (orderNo) => API.request('POST', '/api/recharge/mock-pay', { order_no: orderNo }),
+    redeemCard: (code) => API.request('POST', '/api/recharge/redeem', { code }),
+    getRechargeRecords: (page = 1) => API.request('GET', '/api/recharge/records', { page }),
 };
