@@ -1,0 +1,14 @@
+{
+  "name": "chatroom-websocket",
+  "version": "1.0.0",
+  "description": "WebSocket 实时消息推送服务",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.16.0",
+    "ioredis": "^5.3.2",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

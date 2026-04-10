@@ -1,0 +1,137 @@
+services:
+  # ============================================
+  # Nginx 网关 + 前端静态文件
+  # ============================================
+  nginx:
+    build:
+      context: ./frontend-user
+      dockerfile: Dockerfile
+      args:
+        # 使用官方镜像，避免第三方镜像 429/EOF；国内慢可改为 NGINX_BASE=docker.m.daocloud.io/docker.io/library/nginx:stable-alpine
+        NGINX_BASE: nginx:stable-alpine
+    container_name: chatroom-nginx
+    ports:
+      - "8081:80"
+    depends_on:
+      - backend
+      - websocket
+    volumes:
+      # 共享后端 public 目录中 PHP 生成的文件（如上传文件）
+      - backend_public:/var/www/html/public/uploads
+    networks:
+      - chatroom-net
+    restart: unless-stopped
+
+  # ============================================
+  # PHP-FPM 后端
+  # ============================================
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        # 使用官方镜像；国内拉取慢时可改为 docker.xuanyuan.me/library/php:7.4-fpm
+        PHP_BASE: php:7.4-fpm
+    container_name: chatroom-backend
+    environment:
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_DATABASE=gg_gmpanai_com
+      - DB_USERNAME=gg_gmpanai_com
+      - DB_PASSWORD=Rhky9aA8ryyNZzzF
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=
+      - APP_DOMAIN=localhost
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - backend_storage:/var/www/html/storage
+      - backend_public:/var/www/html/public/uploads
+    networks:
+      - chatroom-net
+    restart: unless-stopped
+
+  # ============================================
+  # WebSocket 实时消息推送服务
+  # ============================================
+  websocket:
+    build:
+      context: ./frontend-user/websocket
+      dockerfile: Dockerfile
+    container_name: chatroom-websocket
+    environment:
+      - WS_PORT=8082
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=
+      - "REDIS_PREFIX=chatroom:"
+      - "JWT_SECRET=ChatRoom_JWT_Secret_2024_Kx9mP2vL!@#$"
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - chatroom-net
+    restart: unless-stopped
+
+  # ============================================
+  # MySQL 5.7（官方镜像不支持 ARM64，通过 platform 指定 x86 模拟运行）
+  # ============================================
+  mysql:
+    image: mysql:5.7
+    platform: linux/amd64
+    container_name: chatroom-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: gg_gmpanai_com
+      MYSQL_USER: gg_gmpanai_com
+      MYSQL_PASSWORD: Rhky9aA8ryyNZzzF
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpassword"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    networks:
+      - chatroom-net
+    restart: unless-stopped
+
+  # ============================================
+  # Redis 7 (选用 7-alpine，跨平台且稳定)
+  # ============================================
+  redis:
+    image: redis:7-alpine
+    container_name: chatroom-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - chatroom-net
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+  redis_data:
+  backend_storage:
+  backend_public:
+
+networks:
+  chatroom-net:
+    driver: bridge
