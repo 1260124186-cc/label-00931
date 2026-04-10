@@ -97,10 +97,16 @@ class Router
     private function callHandler(string $handler, array $params): void
     {
         list($controllerName, $method) = explode('@', $handler);
-        $className = 'Controllers\\' . $controllerName;
+
+        // 如果控制器名已包含命名空间（如 Admin\XXX），则直接使用
+        if (strpos($controllerName, '\\') !== false) {
+            $className = 'Controllers\\' . $controllerName;
+        } else {
+            $className = 'Controllers\\' . $controllerName;
+        }
 
         if (!class_exists($className)) {
-            Response::error("控制器 {$controllerName} 不存在", 500);
+            Response::error("控制器 {$className} 不存在", 500);
         }
 
         $controller = new $className();

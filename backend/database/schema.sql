@@ -199,6 +199,43 @@ CREATE TABLE IF NOT EXISTS `operation_logs` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ========================================
+-- 充值卡表
+-- ========================================
+CREATE TABLE IF NOT EXISTS `recharge_cards` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `code` VARCHAR(32) NOT NULL UNIQUE COMMENT '兑换码',
+    `amount` DECIMAL(12,2) NOT NULL COMMENT '面值',
+    `status` TINYINT DEFAULT 0 COMMENT '0未使用 1已使用 2已禁用',
+    `user_id` INT UNSIGNED DEFAULT NULL COMMENT '使用用户ID',
+    `used_at` DATETIME NULL COMMENT '使用时间',
+    `created_by` INT UNSIGNED NOT NULL COMMENT '创建管理员ID',
+    `created_at` DATETIME NOT NULL,
+    `expire_at` DATETIME NULL COMMENT '过期时间',
+    INDEX `idx_code` (`code`),
+    INDEX `idx_status` (`status`),
+    INDEX `idx_created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ========================================
+-- 充值记录表
+-- ========================================
+CREATE TABLE IF NOT EXISTS `recharge_records` (
+    `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `user_id` INT UNSIGNED NOT NULL COMMENT '充值用户ID',
+    `type` TINYINT NOT NULL COMMENT '1充值卡 2二维码支付',
+    `amount` DECIMAL(12,2) NOT NULL COMMENT '充值金额',
+    `card_id` INT UNSIGNED DEFAULT NULL COMMENT '充值卡ID',
+    `card_code` VARCHAR(32) DEFAULT NULL COMMENT '充值卡兑换码',
+    `pay_order_no` VARCHAR(64) DEFAULT NULL COMMENT '支付订单号（二维码支付）',
+    `status` TINYINT DEFAULT 1 COMMENT '0失败 1成功 2待支付',
+    `created_at` DATETIME NOT NULL,
+    `completed_at` DATETIME NULL COMMENT '完成时间',
+    INDEX `idx_user` (`user_id`),
+    INDEX `idx_type` (`type`),
+    INDEX `idx_created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ========================================
 -- 默认数据
 -- ========================================
 

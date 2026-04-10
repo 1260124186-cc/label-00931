@@ -42,6 +42,12 @@ return [
     ['GET', '/api/wallet/balance', 'WalletController@balance', 'auth'],
     ['GET', '/api/wallet/transactions', 'WalletController@transactions', 'auth'],
 
+    // Recharge
+    ['POST', '/api/recharge/qrcode', 'RechargeController@getQrCode', 'auth'],
+    ['POST', '/api/recharge/mock-pay', 'RechargeController@mockPayCallback', 'auth'],
+    ['POST', '/api/recharge/redeem', 'RechargeController@redeemCard', 'auth'],
+    ['GET', '/api/recharge/records', 'RechargeController@records', 'auth'],
+
     // Admin
     ['GET', '/api/admin/dashboard', 'Admin\\DashboardController@index', 'admin'],
     ['GET', '/api/admin/users', 'Admin\\UserController@listUsers', 'admin'],
@@ -61,4 +67,11 @@ return [
     ['DELETE', '/api/admin/shop/items/{id}', 'Admin\\ShopController@delete', 'admin'],
     ['GET', '/api/admin/orders', 'Admin\\OrderController@listOrders', 'admin'],
     ['GET', '/api/admin/logs', 'Admin\\LogController@listLogs', 'admin'],
+
+    // Admin Recharge
+    ['GET', '/api/admin/recharge/cards', 'Admin\\RechargeController@listCards', 'admin'],
+    ['POST', '/api/admin/recharge/cards/generate', 'Admin\\RechargeController@generateCards', 'admin'],
+    ['PUT', '/api/admin/recharge/cards/{id}/status', 'Admin\\RechargeController@updateStatus', 'admin'],
+    ['DELETE', '/api/admin/recharge/cards/{id}', 'Admin\\RechargeController@deleteCard', 'admin'],
+    ['GET', '/api/admin/recharge/statistics', 'Admin\\RechargeController@statistics', 'admin'],
 ];
