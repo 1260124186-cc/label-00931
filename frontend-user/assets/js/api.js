@@ -355,4 +355,16 @@ const API = {
     // Wallet
     getBalance: () => API.request('GET', '/api/wallet/balance'),
     getTransactions: (page = 1, type = '') => API.request('GET', '/api/wallet/transactions', { page, type }),
+
+    // Recharge
+    createQrRecharge: (amount) => API.request('POST', '/api/recharge/qrcode', { amount }),
+    checkRechargeOrder: (orderNo) => API.request('GET', `/api/recharge/check/${orderNo}`),
+    simulatePay: (orderNo) => API.request('POST', `/api/recharge/simulate-pay/${orderNo}`),
+    redeemCard: (code) => API.request('POST', '/api/recharge/redeem', { code }),
+    getRechargeOrders: (page = 1) => API.request('GET', '/api/recharge/orders', { page }),
+
+    // Admin Recharge Cards
+    adminGetRechargeCards: (params = {}) => API.request('GET', '/api/admin/recharge-cards', params),
+    adminGenerateRechargeCards: (data) => API.request('POST', '/api/admin/recharge-cards/generate', data),
+    adminDeleteRechargeCard: (id) => API.request('DELETE', `/api/admin/recharge-cards/${id}`),
 };

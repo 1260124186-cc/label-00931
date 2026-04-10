@@ -799,6 +799,9 @@ class ChatApp {
             <div class="wallet-header">
                 <div class="label">账户余额</div>
                 <div class="amount" id="walletAmount">--</div>
+                <div class="recharge-btn-wrap">
+                    <button class="btn btn-primary" onclick="app.showRechargeModal()">💰 充值</button>
+                </div>
             </div>
             <div class="card">
                 <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
@@ -887,6 +890,152 @@ class ChatApp {
     }
 
     closeModal() { const o = document.getElementById('modalOverlay'); if (o) o.remove(); }
+
+    // ========== 充值功能 ==========
+    showRechargeModal() {
+        this.showModal('选择充值方式', `
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+                <div class="recharge-option-card" onclick="app.showQrRechargeModal()">
+                    <div class="icon">📱</div>
+                    <div class="title">扫码充值</div>
+                    <div class="desc">生成支付二维码，模拟支付完成充值</div>
+                </div>
+                <div class="recharge-option-card" onclick="app.showCodeRedeemModal()">
+                    <div class="icon">🎫</div>
+                    <div class="title">兑换码充值</div>
+                    <div class="desc">输入充值卡兑换码完成充值</div>
+                </div>
+            </div>
+            <style>
+                .recharge-option-card{padding:20px;text-align:center;border:1px solid var(--border);border-radius:10px;cursor:pointer;transition:all .2s;}
+                .recharge-option-card:hover{border-color:var(--primary);background:var(--primary-light);}
+                .recharge-option-card .icon{font-size:32px;margin-bottom:8px;}
+                .recharge-option-card .title{font-weight:600;margin-bottom:4px;}
+                .recharge-option-card .desc{font-size:12px;color:var(--text-secondary);}
+            </style>
+        `, null);
+    }
+
+    async showQrRechargeModal() {
+        this.closeModal();
+        const amountInputId = 'qrRechargeAmount';
+        this.showModal('扫码充值', `
+            <div style="text-align:center;">
+                <div class="input-group">
+                    <label>选择充值金额</label>
+                    <div class="amount-grid" id="amountGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:15px;">
+                        <div class="amount-option" data-amount="10">¥10</div>
+                        <div class="amount-option" data-amount="20">¥20</div>
+                        <div class="amount-option" data-amount="50">¥50</div>
+                        <div class="amount-option" data-amount="100">¥100</div>
+                        <div class="amount-option" data-amount="200">¥200</div>
+                        <div class="amount-option" data-amount="500">¥500</div>
+                    </div>
+                    <input type="number" class="amount-input" id="${amountInputId}" value="10" min="1" max="10000" placeholder="输入金额">
+                </div>
+                <div id="qrCodeArea" style="display:none;margin-top:20px;">
+                    <div style="width:200px;height:200px;margin:0 auto 15px;background:#f5f5f5;border:1px solid #eee;border-radius:8px;display:flex;align-items:center;justify-content:center;">
+                        <div style="text-align:center;">
+                            <div style="font-size:48px;">📱</div>
+                            <div style="font-size:12px;color:#999;">模拟二维码</div>
+                        </div>
+                    </div>
+                    <div style="font-size:13px;color:var(--text-secondary);">订单号：<span id="qrOrderNo"></span></div>
+                    <button class="btn btn-primary" style="margin-top:15px;" id="simulatePayBtn">模拟支付成功</button>
+                </div>
+            </div>
+            <style>
+                .amount-option{padding:10px;border:1px solid var(--border);border-radius:6px;cursor:pointer;transition:all .2s;}
+                .amount-option:hover,.amount-option.active{border-color:var(--primary);background:var(--primary-light);color:var(--primary);font-weight:600;}
+                .amount-input{width:100%;padding:10px;border:1px solid var(--border);border-radius:6px;text-align:center;font-size:16px;}
+            </style>
+        `, null);
+        let selectedAmount = 10, currentOrderNo = null;
+        const opts = document.querySelectorAll('.amount-option'), inp = document.getElementById(amountInputId);
+        opts.forEach(el => {
+            el.onclick = () => {
+                opts.forEach(o => o.classList.remove('active'));
+                el.classList.add('active');
+                selectedAmount = parseInt(el.dataset.amount);
+                inp.value = selectedAmount;
+            };
+            if (parseInt(el.dataset.amount) === selectedAmount) el.classList.add('active');
+        });
+        inp.oninput = () => {
+            opts.forEach(o => o.classList.remove('active'));
+            selectedAmount = Math.max(1, Math.min(10000, parseInt(inp.value) || 1));
+        };
+        const createQrBtn = document.createElement('button');
+        createQrBtn.className = 'btn btn-primary btn-block';
+        createQrBtn.textContent = '生成充值码';
+        createQrBtn.style.cssText = 'margin-top:15px;';
+        createQrBtn.onclick = async () => {
+            if (selectedAmount < 1) { Toast.error('请输入有效的金额'); return; }
+            createQrBtn.disabled = true;
+            createQrBtn.innerHTML = '<span class="loading-spinner"></span> 生成中...';
+            try {
+                const res = await UserAPI.createQrRecharge(selectedAmount);
+                currentOrderNo = res.data.order_no;
+                document.getElementById('qrOrderNo').textContent = currentOrderNo;
+                document.getElementById('qrCodeArea').style.display = 'block';
+                createQrBtn.remove();
+                document.getElementById('simulatePayBtn').onclick = async () => {
+                    try {
+                        await UserAPI.simulatePay(currentOrderNo);
+                        Toast.success('充值成功！');
+                        this.closeModal();
+                        this.refreshBalance();
+                        if (this.currentView === 'wallet') this.showWalletView();
+                    } catch (e) { Toast.error(e.message); }
+                };
+                this._qrRechargeTimer = setInterval(async () => {
+                    if (!currentOrderNo) { clearInterval(this._qrRechargeTimer); return; }
+                    try {
+                        const checkRes = await UserAPI.checkRechargeOrder(currentOrderNo);
+                        if (checkRes.data?.status === 1) {
+                            clearInterval(this._qrRechargeTimer);
+                            Toast.success('充值成功！');
+                            this.closeModal();
+                            this.refreshBalance();
+                            if (this.currentView === 'wallet') this.showWalletView();
+                        }
+                    } catch (e) {}
+                }, 3000);
+            } catch (e) { Toast.error(e.message); }
+            finally { createQrBtn.disabled = false; createQrBtn.textContent = '生成充值码'; }
+        };
+        document.querySelector('#modalOverlay .modal-body').appendChild(createQrBtn);
+        const oldClose = this.closeModal;
+        this.closeModal = () => {
+            if (this._qrRechargeTimer) { clearInterval(this._qrRechargeTimer); this._qrRechargeTimer = null; }
+            oldClose.call(this);
+        };
+    }
+
+    showCodeRedeemModal() {
+        this.closeModal();
+        const inputId = 'redeemCodeInput';
+        this.showModal('兑换码充值', `
+            <div class="input-group">
+                <label>请输入充值卡兑换码</label>
+                <input type="text" class="code-input" id="${inputId}" placeholder="请输入16位兑换码" maxlength="16" style="text-transform:uppercase;letter-spacing:2px;">
+            </div>
+            <style>
+                .code-input{width:100%;padding:12px;border:2px solid var(--border);border-radius:8px;text-align:center;font-size:18px;font-family:monospace;transition:all .2s;}
+                .code-input:focus{border-color:var(--primary);outline:0;box-shadow:0 0 0 3px var(--primary-light);}
+            </style>
+        `, async () => {
+            const code = document.getElementById(inputId).value.trim().toUpperCase();
+            if (!code) { Toast.error('请输入兑换码'); return Promise.reject(); }
+            try {
+                await UserAPI.redeemCard(code);
+                Toast.success('🎉 充值成功！');
+                this.refreshBalance();
+                if (this.currentView === 'wallet') this.showWalletView();
+            } catch (e) { Toast.error(e.message); return Promise.reject(); }
+        });
+        setTimeout(() => document.getElementById(inputId).focus(), 100);
+    }
 
     async refreshBalance() {
         try {
