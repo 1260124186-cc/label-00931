@@ -91,7 +91,7 @@ class AdminApp {
             return;
         }
         this.render();
-        const validPages = ['dashboard', 'users', 'rooms', 'announcements', 'shop', 'orders', 'settings', 'logs'];
+        const validPages = ['dashboard', 'users', 'rooms', 'announcements', 'shop', 'orders', 'recharge-cards', 'settings', 'logs'];
         const hashPage = (location.hash || '').replace(/^#\/?/, '').trim();
         const initialPage = validPages.includes(hashPage) ? hashPage : 'dashboard';
         this.navigate(initialPage);
@@ -120,6 +120,7 @@ class AdminApp {
                     <div class="menu-item" data-page="announcements">📢 公告管理</div>
                     <div class="menu-item" data-page="shop">🛒 商品管理</div>
                     <div class="menu-item" data-page="orders">📋 订单管理</div>
+                    <div class="menu-item" data-page="recharge-cards">💳 充值卡管理</div>
                     <div class="menu-section">系统</div>
                     <div class="menu-item" data-page="settings">⚙️ 全局设置</div>
                     <div class="menu-item" data-page="logs">📝 操作日志</div>
@@ -169,7 +170,7 @@ class AdminApp {
         document.querySelectorAll('#adminMenu .menu-item').forEach(el => el.classList.remove('active'));
         const item = document.querySelector(`#adminMenu .menu-item[data-page="${page}"]`);
         if (item) item.classList.add('active');
-        const titles = { dashboard: '仪表盘', users: '用户管理', rooms: '聊天室管理', announcements: '公告管理', shop: '商品管理', orders: '订单管理', settings: '全局设置', logs: '操作日志' };
+        const titles = { dashboard: '仪表盘', users: '用户管理', rooms: '聊天室管理', announcements: '公告管理', shop: '商品管理', orders: '订单管理', 'recharge-cards': '充值卡管理', settings: '全局设置', logs: '操作日志' };
         document.getElementById('pageTitle').textContent = titles[page] || '';
         switch (page) {
             case 'dashboard': this.showDashboard(); break;
@@ -178,6 +179,7 @@ class AdminApp {
             case 'announcements': this.showAnnouncements(); break;
             case 'shop': this.showShop(); break;
             case 'orders': this.showOrders(); break;
+            case 'recharge-cards': this.showRechargeCards(); break;
             case 'settings': this.showSettings(); break;
             case 'logs': this.showLogs(); break;
         }
@@ -464,6 +466,96 @@ class AdminApp {
                 <td>${o.status==1?'<span class="badge badge-success">已完成</span>':'<span class="badge badge-danger">已取消</span>'}</td><td>${formatTime(o.created_at)}</td></tr>`).join('') : '<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text-secondary);">暂无数据</td></tr>';
             this.renderPagination('orderPagination', data, (p) => this.showOrders(p));
         } catch (e) { AdminToast.error(e.message); }
+    }
+
+    // ========== 充值卡管理 ==========
+    async showRechargeCards(page = 1) {
+        document.getElementById('adminBody').innerHTML = `
+        <div style="margin-bottom:16px;">
+            <button class="btn btn-primary" onclick="admin.showGenerateCardForm()">+ 生成充值卡</button>
+            <div class="search-bar" style="margin-top:12px;">
+                <input type="text" id="cardSearch" placeholder="搜索兑换码...">
+                <select id="cardStatusFilter" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;">
+                    <option value="">全部状态</option>
+                    <option value="0">未使用</option>
+                    <option value="1">已使用</option>
+                    <option value="2">已过期</option>
+                </select>
+                <button class="btn btn-primary" onclick="admin.searchCards()">搜索</button>
+            </div>
+        </div>
+        <div class="table-card"><table><thead><tr><th>ID</th><th>兑换码</th><th>面值</th><th>状态</th><th>使用用户</th><th>使用时间</th><th>过期时间</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="cardTableBody"><tr><td colspan="9" style="text-align:center;padding:20px;">加载中...</td></tr></tbody></table><div class="pagination" id="cardPagination"></div></div>`;
+        await this.loadCards(page);
+    }
+
+    async loadCards(page = 1, keyword = '', status = '') {
+        try {
+            const res = await AdminAPI.request('GET', '/api/admin/recharge-cards', { page, code: keyword, status });
+            const data = res.data;
+            const cardList = data.list || [];
+            const statusMap = {
+                0: { text: '未使用', class: 'badge-success' },
+                1: { text: '已使用', class: 'badge-info' },
+                2: { text: '已过期', class: 'badge-danger' }
+            };
+            document.getElementById('cardTableBody').innerHTML = cardList.length ? cardList.map(c => `
+                <tr>
+                    <td>${c.id}</td>
+                    <td style="font-family:monospace;font-weight:bold;letter-spacing:1px;">${escapeHtml(c.code)}</td>
+                    <td><strong style="color:var(--success);">¥${parseFloat(c.amount).toFixed(2)}</strong></td>
+                    <td><span class="badge ${statusMap[c.status]?.class || 'badge-secondary'}">${statusMap[c.status]?.text || '未知'}</span></td>
+                    <td>${c.user_username ? `${escapeHtml(c.user_username)}<br><small style="color:var(--text-muted);">${escapeHtml(c.user_nickname||'')}</small>` : '-'}</td>
+                    <td>${formatTime(c.used_at)}</td>
+                    <td>${formatTime(c.expire_at)}</td>
+                    <td>${formatTime(c.created_at)}</td>
+                    <td>${c.status === 0 ? `<button class="btn btn-sm btn-danger" onclick="admin.deleteCard(${c.id},'${escapeHtml(c.code)}')">删除</button>` : '-'}</td>
+                </tr>`).join('') : '<tr><td colspan="9" style="text-align:center;padding:32px;color:var(--text-secondary);">暂无数据</td></tr>';
+            this.renderPagination('cardPagination', data, (p) => this.loadCards(p, keyword, status));
+        } catch (e) { AdminToast.error(e.message); }
+    }
+
+    searchCards() {
+        const kw = document.getElementById('cardSearch')?.value || '';
+        const status = document.getElementById('cardStatusFilter')?.value || '';
+        this.loadCards(1, kw, status);
+    }
+
+    showGenerateCardForm() {
+        this.showModal('生成充值卡', `
+            <div class="form-group"><label>面值金额（元）</label><input type="number" id="cardAmount" step="0.01" min="0.01" value="100" placeholder="请输入面值"></div>
+            <div class="form-group"><label>生成数量（1-100张）</label><input type="number" id="cardCount" min="1" max="100" value="10" placeholder="生成数量"></div>
+            <div class="form-group"><label>有效期（天，0=永不过期）</label><input type="number" id="cardExpireDays" min="0" value="365" placeholder="有效期天数"></div>
+        `, async () => {
+            const amount = parseFloat(document.getElementById('cardAmount').value);
+            const count = parseInt(document.getElementById('cardCount').value);
+            const expireDays = parseInt(document.getElementById('cardExpireDays').value);
+            if (isNaN(amount) || amount <= 0) { AdminToast.error('请输入有效面值'); return; }
+            if (isNaN(count) || count < 1 || count > 100) { AdminToast.error('生成数量需在1-100之间'); return; }
+            try {
+                const res = await AdminAPI.request('POST', '/api/admin/recharge-cards/generate', { amount, count, expire_days: expireDays });
+                AdminToast.success(`成功生成${count}张面值¥${amount.toFixed(2)}的充值卡`);
+                this.closeModal();
+                this.showCardListResult(res.data?.cards || []);
+                this.showRechargeCards();
+            } catch (e) { AdminToast.error(e.message); }
+        });
+    }
+
+    showCardListResult(cards) {
+        if (!cards.length) return;
+        let text = cards.map(c => `${c.code}  ¥${parseFloat(c.amount).toFixed(2)}`).join('\n');
+        const div = document.createElement('div');
+        div.innerHTML = `<div style="padding:15px 0;border-bottom:1px solid var(--border);margin-bottom:15px;">
+            <p style="color:var(--text-muted);margin:0 0 8px;">请复制保存以下兑换码（关闭后将不再显示）：</p>
+            <textarea onclick="this.select()" style="width:100%;height:150px;padding:8px;border:1px solid var(--border);border-radius:6px;resize:none;line-height:1.6;">${text}</textarea>
+        </div>`;
+        const modal = document.querySelector('#adminModal .modal-body');
+        if (modal) modal.insertBefore(div, modal.firstChild);
+    }
+
+    async deleteCard(id, code) {
+        if (!confirm(`确认删除充值卡 ${code}？此操作不可恢复`)) return;
+        try { await AdminAPI.request('DELETE', `/api/admin/recharge-cards/${id}`); AdminToast.success('充值卡已删除'); this.showRechargeCards(); } catch (e) { AdminToast.error(e.message); }
     }
 
     // ========== 全局设置 ==========

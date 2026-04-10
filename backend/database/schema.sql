@@ -183,6 +183,25 @@ CREATE TABLE IF NOT EXISTS `site_settings` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ========================================
+-- 充值卡表
+-- ========================================
+CREATE TABLE IF NOT EXISTS `recharge_cards` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `code` VARCHAR(50) NOT NULL UNIQUE,
+    `amount` DECIMAL(12,2) NOT NULL,
+    `status` TINYINT DEFAULT 0 COMMENT '0未使用 1已使用 2已过期',
+    `user_id` INT UNSIGNED NULL,
+    `used_at` DATETIME NULL,
+    `expire_at` DATETIME NULL,
+    `admin_id` INT UNSIGNED NOT NULL,
+    `created_at` DATETIME NOT NULL,
+    `updated_at` DATETIME NOT NULL,
+    INDEX `idx_code` (`code`),
+    INDEX `idx_status` (`status`),
+    INDEX `idx_admin` (`admin_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ========================================
 -- 操作日志表
 -- ========================================
 CREATE TABLE IF NOT EXISTS `operation_logs` (

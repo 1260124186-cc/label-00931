@@ -10,12 +10,17 @@ class RedisClient
     private function __construct(array $config)
     {
         $this->redis = new \Redis();
-        $this->redis->connect($config['host'], $config['port']);
-        if (!empty($config['password'])) {
-            $this->redis->auth($config['password']);
-        }
-        if (isset($config['database'])) {
-            $this->redis->select($config['database']);
+        try {
+            $this->redis->connect($config['host'], $config['port'], 5);
+            $this->redis->setOption(\Redis::OPT_READ_TIMEOUT, 10);
+            if (!empty($config['password'])) {
+                $this->redis->auth($config['password']);
+            }
+            if (isset($config['database'])) {
+                $this->redis->select($config['database']);
+            }
+        } catch (\Exception $e) {
+            error_log("Redis connection warning: " . $e->getMessage());
         }
         $this->prefix = $config['prefix'] ?? '';
     }

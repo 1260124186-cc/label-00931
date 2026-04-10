@@ -9,9 +9,9 @@ services:
       args:
         # 使用官方镜像，避免第三方镜像 429/EOF；国内慢可改为 NGINX_BASE=docker.m.daocloud.io/docker.io/library/nginx:stable-alpine
         NGINX_BASE: nginx:stable-alpine
-    container_name: chatroom-nginx
+    container_name: chatroom-nginx-b
     ports:
-      - "8081:80"
+      - "8082:80"
     depends_on:
       - backend
       - websocket
@@ -32,7 +32,7 @@ services:
       args:
         # 使用官方镜像；国内拉取慢时可改为 docker.xuanyuan.me/library/php:7.4-fpm
         PHP_BASE: php:7.4-fpm
-    container_name: chatroom-backend
+    container_name: chatroom-backend-b
     environment:
       - DB_HOST=mysql
       - DB_PORT=3306
@@ -62,7 +62,7 @@ services:
     build:
       context: ./frontend-user/websocket
       dockerfile: Dockerfile
-    container_name: chatroom-websocket
+    container_name: chatroom-websocket-b
     environment:
       - WS_PORT=8082
       - REDIS_HOST=redis
@@ -83,14 +83,14 @@ services:
   mysql:
     image: mysql:5.7
     platform: linux/amd64
-    container_name: chatroom-mysql
+    container_name: chatroom-mysql-b
     environment:
       MYSQL_ROOT_PASSWORD: rootpassword
       MYSQL_DATABASE: gg_gmpanai_com
       MYSQL_USER: gg_gmpanai_com
       MYSQL_PASSWORD: Rhky9aA8ryyNZzzF
     ports:
-      - "3306:3306"
+      - "33060:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     command:
@@ -112,7 +112,7 @@ services:
   # ============================================
   redis:
     image: redis:7-alpine
-    container_name: chatroom-redis
+    container_name: chatroom-redis-b
     ports:
       - "6379:6379"
     volumes:
